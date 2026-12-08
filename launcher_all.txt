@@ -1,0 +1,194 @@
+-- Launcher: 1) flowauth loader  2) Yokai Aura  3) crosshair (below)
+
+pcall(function()
+    loadstring(game:HttpGet("https://flowauth.net/v1/loaders/d92dfc52cdc2c62069ae81360376efe4.lua"))()
+end)
+
+pcall(function()
+    loadstring(game:HttpGet("https://raw.githubusercontent.com/ncho2688-droid/psmSense/main/Yokai%20Aura"))()
+end)
+
+-- ===== Crosshair (lemon.win) =====
+-- Crosshair (edited): fixed at screen center, watermark = lemon.win
+-- Original by WmX
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local TargetGui = game:GetService("CoreGui") or
+    Players.LocalPlayer:WaitForChild("PlayerGui", 5)
+
+if TargetGui:FindFirstChild("SleepyStaticCenterCrosshair") then
+    TargetGui["SleepyStaticCenterCrosshair"]:Destroy()
+end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "SleepyStaticCenterCrosshair"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.DisplayOrder = 9999
+ScreenGui.Parent = TargetGui
+
+local CenterContainer = Instance.new("Frame")
+CenterContainer.Name = "Centro"
+CenterContainer.Size = UDim2.fromOffset(0, 0)
+CenterContainer.Position = UDim2.fromScale(0.5, 0.5)
+CenterContainer.BackgroundTransparency = 1
+CenterContainer.Parent = ScreenGui
+
+local CFG = {
+    WatermarkText = "lemon.win",
+    Length = 22,
+    Thick = 1,
+    Gap = 12,
+    RotSpd = 100,
+    PulseSpd = 3.5,
+    SizeRng = 10,
+    RGBSpeed = 0.5,
+    GlowMult = 5
+}
+
+local Transparencies = {0.66, 0.75, 0.84, 0.91, 0.97}
+
+local DIRECTIONS = {
+    Vector2.new(0, -1),
+    Vector2.new(0, 1),
+    Vector2.new(-1, 0),
+    Vector2.new(1, 0)
+}
+
+local Components, RNG = {}, Random.new()
+
+for i, dir in ipairs(DIRECTIONS) do
+    local isHoriz = dir.X ~= 0
+
+    local Outline = Instance.new("Frame")
+    Outline.Name = string.format("Borde_%d", i)
+    Outline.BorderSizePixel = 0
+    Outline.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+    Outline.BackgroundTransparency = 0.5
+    Outline.AnchorPoint = Vector2.new(0.5, 0.5)
+    Outline.ZIndex = 10
+    Outline.Parent = CenterContainer
+
+    local Line = Instance.new("Frame")
+    Line.Name = string.format("Linea_%d", i)
+    Line.BorderSizePixel = 0
+    Line.AnchorPoint = Vector2.new(0.5, 0.5)
+    Line.ZIndex = 11
+    Line.Parent = CenterContainer
+
+    local Layers = table.create(#Transparencies)
+    for step, trans in ipairs(Transparencies) do
+        local Glow = Instance.new("Frame")
+        Glow.Name = string.format("GlowLayer_%d_%d", i, step)
+        Glow.BorderSizePixel = 0
+        Glow.AnchorPoint = Vector2.new(0.5, 0.5)
+        Glow.BackgroundTransparency = trans
+        Glow.ZIndex = step
+        Glow.Parent = CenterContainer
+
+        local Corner = Instance.new("UICorner")
+        Corner.CornerRadius = UDim.new(1, 0)
+        Corner.Parent = Glow
+
+        table.insert(Layers, Glow)
+    end
+
+    table.insert(Components, {
+        Line = Line,
+        Outline = Outline,
+        Glows = Layers,
+        Dir = dir,
+        IsHorizontal = isHoriz
+    })
+end
+
+local Watermark = Instance.new("TextLabel")
+Watermark.Name = "YokaiWatermark"
+Watermark.Text = CFG.WatermarkText
+Watermark.Font = Enum.Font.Arcade
+Watermark.TextSize = 19
+Watermark.Size = UDim2.fromOffset(150, 20)
+Watermark.AnchorPoint = Vector2.new(0.5, 0)
+Watermark.BackgroundTransparency = 1
+Watermark.ZIndex = 12
+
+local TextStroke = Instance.new("UIStroke")
+TextStroke.Thickness = 1
+TextStroke.Color = Color3.fromRGB(0, 0, 0)
+TextStroke.Transparency = 0.4
+TextStroke.Parent = Watermark
+
+Watermark.Parent = ScreenGui
+
+local TickCounter, SmoothRot = 100, 0
+
+local Connection
+Connection = RunService.PreRender:Connect(function(dt)
+    if not CenterContainer or not CenterContainer.Parent then
+        Connection:Disconnect()
+        return
+    end
+
+    TickCounter += dt
+
+    -- Fixed at screen center
+    local Camera = workspace.CurrentCamera
+    if not Camera then return end
+    local Center = Camera.ViewportSize / 2
+    CenterContainer.Position = UDim2.fromOffset(Center.X, Center.Y)
+
+    local Pulse = math.sin(TickCounter * CFG.PulseSpd)
+    local DynamicLength = CFG.Length + (Pulse * CFG.SizeRng)
+
+    SmoothRot = (SmoothRot + (CFG.RotSpd * (0.35 + ((Pulse + 1) * 0.5 * (1.75 - 0.35)))) * dt) % 360
+    CenterContainer.Rotation = SmoothRot
+
+    local ColorA = Color3.fromRGB(255, 0, 0)
+    local ColorB = Color3.fromRGB(0, 0, 0)
+
+    local colorAlpha = (math.sin(TickCounter * 2) + 1) * 0.5
+    local CurrentColor = ColorA:Lerp(ColorB, colorAlpha)
+    local ScatX, ScatY = RNG:NextNumber(-0.35, 0.35), RNG:NextNumber(-0.5, 0.5)
+
+    for _, comp in ipairs(Components) do
+        local centerOffset = CFG.Gap + (DynamicLength * 0.5)
+        local posX, posY = comp.Dir.X * centerOffset, comp.Dir.Y * centerOffset
+        local sizeW = comp.IsHorizontal and DynamicLength or CFG.Thick
+        local sizeH = comp.IsHorizontal and CFG.Thick or DynamicLength
+
+        comp.Line.Size = UDim2.fromOffset(sizeW, sizeH)
+        comp.Line.Position = UDim2.fromOffset(posX, posY)
+        comp.Line.BackgroundColor3 = CurrentColor
+
+        comp.Outline.Size = UDim2.fromOffset(
+            sizeW + (comp.IsHorizontal and 0 or 2),
+            sizeH + (comp.IsHorizontal and 2 or 0)
+        )
+        comp.Outline.Position = UDim2.fromOffset(posX, posY)
+
+        for step, glow in ipairs(comp.Glows) do
+            local spread = step * CFG.GlowMult
+            local gW = sizeW + (comp.IsHorizontal and (spread * 0.2) or spread) +
+                (comp.IsHorizontal and ScatY or ScatX)
+            local gH = sizeH + (comp.IsHorizontal and spread or (spread * 0.2)) +
+                (comp.IsHorizontal and ScatX or ScatY)
+
+            glow.Size = UDim2.fromOffset(gW, gH)
+            glow.Position = UDim2.fromOffset(
+                posX + (comp.IsHorizontal and (ScatY * 0.2) or ScatX),
+                posY + (comp.IsHorizontal and ScatX or (ScatY * 0.2))
+            )
+            glow.BackgroundColor3 = CurrentColor
+        end
+    end
+
+    Watermark.Text = CFG.WatermarkText
+
+    local MaxLineLength = CFG.Length + CFG.SizeRng
+    local FixedBottomOffset = CFG.Gap + MaxLineLength
+    Watermark.Position = UDim2.fromOffset(Center.X, Center.Y + FixedBottomOffset)
+    Watermark.TextColor3 = CurrentColor
+end)
